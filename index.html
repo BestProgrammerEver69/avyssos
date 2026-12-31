@@ -4238,7 +4238,7 @@
         }
         // κράτημα: αν το δάχτυλο μείνει ακίνητο για HOLD ms, ρίχνει συνέχεια ανά EVERY ms ώσπου να το σηκώσεις
         const HOLD = 400,
-          EVERY = 180;
+          EVERY = 90;
         let hold = null;
         function autoDrop() {
           if (!hold) return;
@@ -4253,10 +4253,10 @@
           const t = piece(g.seed, g.i),
             r = RAD[t] * 1.4,
             x = Math.max(L + r + 1, Math.min(R - r - 1, taps[0]));
-          if (foods().some((b) => sim - b.born < 500 && Math.hypot(b.position.x - x, b.position.y - DROPY) < r + RAD[b.t] * b.g)) return;
+          if (foods().some((b) => sim - b.born < 500 && Math.hypot(b.position.x - x, b.position.y - DROPY) < (hold?.on ? RAD[t] * 1.1 : r) + RAD[b.t] * b.g)) return;
           taps.shift();
           const b = add(t, x, DROPY, { a: 0.01 });
-          Body.setVelocity(b, { x: 0, y: 7 });
+          Body.setVelocity(b, { x: 0, y: hold?.on ? 16 : 7 }); // στο κράτημα φεύγει πιο γρήγορα, για να αδειάζει ο χώρος για το επόμενο
           Body.setAngularVelocity(b, g.i % 2 ? 0.03 : -0.03);
           g.i++;
           cool = 100;
