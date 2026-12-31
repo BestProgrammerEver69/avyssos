@@ -127,6 +127,9 @@
       }
       #game {
         touch-action: none;
+        -webkit-touch-callout: none;
+        -webkit-user-select: none;
+        user-select: none;
         display: block;
         cursor: pointer;
       }
@@ -284,7 +287,7 @@
         <div class="nx">Επόμενο<canvas id="next" width="108" height="108"></canvas></div>
       </header>
       <div id="stage">
-        <canvas id="game" tabindex="0" aria-label="Άβυσσος: σύρε για να σημαδέψεις, άφησε για να ρίξεις. Πληκτρολόγιο: βελάκια και κενό."></canvas>
+        <canvas id="game" tabindex="0" aria-label="Άβυσσος: σύρε για να σημαδέψεις, άφησε για να ρίξεις ή κράτα πατημένο για συνεχόμενα. Πληκτρολόγιο: βελάκια και κενό."></canvas>
         <div id="over" hidden>
           <div id="card" role="dialog" aria-labelledby="oh">
             <h2 id="oh"></h2>
@@ -4233,6 +4236,18 @@
           if (taps.length < 3) taps.push(aim);
           release();
         }
+        // κράτημα: αν το δάχτυλο μείνει ακίνητο για HOLD ms, ρίχνει συνέχεια ανά EVERY ms ώσπου να το σηκώσεις
+        const HOLD = 400,
+          EVERY = 180;
+        let hold = null;
+        function autoDrop() {
+          if (!hold) return;
+          hold.t += STEP;
+          if (hold.t < (hold.on ? EVERY : HOLD) || taps.length) return;
+          hold.on = true;
+          hold.t = 0;
+          drop();
+        }
         function release() {
           if (!taps.length || cool > 0 || g.over) return;
           const t = piece(g.seed, g.i),
@@ -4261,6 +4276,7 @@
           runFall();
           runGoo();
           cool -= STEP;
+          autoDrop();
           release();
           if (shakeT > 0) {
             if (Math.round(shakeT / STEP) % 9 === 0) {
@@ -4619,7 +4635,7 @@
             ctx.fillStyle = "#fff";
             ctx.font = "700 " + 19 * U + "px Commissioner,sans-serif";
             ctx.fillText("Σύρε για να σημαδέψεις,", W / 2, 250 * U);
-            ctx.fillText("άφησε για να ρίξεις.", W / 2, 275 * U);
+            ctx.fillText("άφησε ή κράτα για να ρίξεις.", W / 2, 275 * U);
             ctx.fillText("Δύο ίδια γίνονται το επόμενο.", W / 2, 310 * U);
             ctx.fillText("Όποιο μείνει μόνο του, σκάει!", W / 2, 335 * U);
           }
@@ -4677,19 +4693,32 @@
           down = true;
           cv.setPointerCapture(e.pointerId);
           point(e);
+          hold = forkOn || e.button ? null : { t: 0, x: aim, on: false };
         });
         cv.addEventListener("pointermove", (e) => {
           if (down || e.pointerType === "mouse") point(e);
+          // όσο σημαδεύεις ακόμα, ο χρόνος του κρατήματος ξεκινά από την αρχή
+          if (hold && !hold.on && Math.abs(aim - hold.x) > 8) {
+            hold.x = aim;
+            hold.t = 0;
+          }
         });
         cv.addEventListener("pointerup", (e) => {
           if (down) {
             point(e);
             if (forkOn) poke(pick);
+            else if (hold?.on) taps = [];
             else drop();
           }
           down = false;
+          hold = null;
         });
-        cv.addEventListener("pointercancel", () => (down = false));
+        cv.addEventListener("pointercancel", () => {
+          down = false;
+          if (hold?.on) taps = [];
+          hold = null;
+        });
+        cv.addEventListener("contextmenu", (e) => e.preventDefault());
         cv.addEventListener("keydown", (e) => {
           if (forkOn) {
             const f = foods().filter((b) => b.t < 10),
